@@ -1,0 +1,28 @@
+name: Gerar EXE Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair projeto
+        shell: pwsh
+        run: |
+          $bytes = [Convert]::FromBase64String((Get-Content -Raw RawAccelAssistant-v4.zip.b64))
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\project.zip", $bytes)
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\project.zip" -DestinationPath "$env:RUNNER_TEMP\project"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Compilar aplicativo Windows
+        shell: pwsh
+        run: |
+          dotnet publish "$env:RUNNER_TEMP\project\RawAccelAssistant\RawAccelAssistant.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "$env:GITHUB_WORKSPACE\dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RawAccelAssistant-Windows-x64
+          path: dist/RawAccelAssistant.exe
+          if-no-files-found: error
