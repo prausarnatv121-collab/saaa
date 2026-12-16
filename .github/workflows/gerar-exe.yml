@@ -13,7 +13,8 @@ jobs:
         run: |
           $bytes = [Convert]::FromBase64String((Get-Content -Raw RawAccelAssistant-v4.zip.b64))
           [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\project.zip", $bytes)
-          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\project.zip" -DestinationPath "$env:RUNNER_TEMP\project"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\project" | Out-Null
+          tar -xf "$env:RUNNER_TEMP\project.zip" -C "$env:RUNNER_TEMP\project"
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
