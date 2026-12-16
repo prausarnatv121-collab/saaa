@@ -1,27 +1,30 @@
 name: Gerar EXE Windows
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
+on: workflow_dispatch
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extrair projeto
-        shell: pwsh
-        run: |
-          $bytes = [Convert]::FromBase64String((Get-Content -Raw RawAccelAssistant-v4.zip.b64))
-          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\project.zip", $bytes)
-          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\project" | Out-Null
-          tar -xf "$env:RUNNER_TEMP\project.zip" -C "$env:RUNNER_TEMP\project"
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Compilar aplicativo Windows
+      - name: Extrair projeto
         shell: pwsh
         run: |
-          dotnet publish "$env:RUNNER_TEMP\project\RawAccelAssistant\RawAccelAssistant.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "$env:GITHUB_WORKSPACE\dist"
+          $ErrorActionPreference = 'Stop'
+          try {
+            Expand-Archive -Path RawAccelAssistant-v4.zip -DestinationPath proj -Force
+          } catch {
+            [IO.File]::WriteAllBytes("$PWD\\copia.zip", [Convert]::FromBase64String((Get-Content -Raw RawAccelAssistant-v4.zip.b64)))
+            Expand-Archive -Path copia.zip -DestinationPath proj -Force
+          }
+          Get-ChildItem proj -Recurse -Filter *.csproj | Select-Object -ExpandProperty FullName
+      - name: Compilar
+        shell: pwsh
+        run: |
+          $proj = Get-ChildItem proj -Recurse -Filter RawAccelAssistant.csproj | Select-Object -First 1
+          if (-not $proj) { throw "csproj nao encontrado" }
+          dotnet publish $proj.FullName -c Release -o "$env:GITHUB_WORKSPACE\dist"
       - uses: actions/upload-artifact@v4
         with:
           name: RawAccelAssistant-Windows-x64
